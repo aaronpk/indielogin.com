@@ -2,7 +2,7 @@
 #
 # Set up a fresh Debian or Ubuntu VPS as the IndieLogin SSH sign-in server.
 #
-# Build the server where you have Go (1.24 or newer), and copy it here with
+# Build the server where you have Go (1.25 or newer), and copy it here with
 # this script and the systemd unit. The VPS needs no Go toolchain:
 #
 #   cd ssh-server

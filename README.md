@@ -201,7 +201,7 @@ too.
 
 To run it, on a fresh Debian or Ubuntu VPS:
 
-1. Build it wherever you have Go 1.24 or newer, and copy it over with the
+1. Build it wherever you have Go 1.25 or newer, and copy it over with the
    setup script and the unit. The VPS needs no Go toolchain:
 
    ```sh
