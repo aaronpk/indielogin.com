@@ -254,3 +254,20 @@ Run its tests with:
 ```sh
 php tests/idn.php
 ```
+
+## Output escaping
+
+The templates in `views/` do not escape anything by themselves: a value is
+only safe to print once it has been through `e()`. Everything the sign-in
+pages show comes from a request, from the website of the person signing in, or
+from a provider's reply, so all of it goes through `e()`.
+
+An error shown with `_userError()` is plain text and is escaped when it is
+printed. The few messages that carry markup of their own use
+`_userErrorHtml()`, and escape each value they put into it.
+
+Run the tests with:
+
+```sh
+php tests/escaping.php
+```

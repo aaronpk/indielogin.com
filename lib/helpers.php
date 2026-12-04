@@ -458,6 +458,37 @@ function urls_are_equivalent($a, $b) {
   return $a == $b;
 }
 
+// Whether two URLs have the same scheme, host and port
+function same_origin($a, $b) {
+  $origin = function($url) {
+    $url = idn_normalize_url_host($url) ?: $url;
+    $parts = parse_url((string)$url);
+    if(empty($parts['scheme']) || empty($parts['host']))
+      return false;
+    $scheme = strtolower($parts['scheme']);
+    $port = $parts['port'] ?? ($scheme == 'https' ? 443 : 80);
+    return $scheme.'://'.strtolower($parts['host']).':'.$port;
+  };
+  $a = $origin($a);
+  return $a !== false && $a === $origin($b);
+}
+
+// Whether a request was made by a page of this site, rather than by another
+// site using the visitor's browser. Browsers say so themselves in
+// Sec-Fetch-Site, which a page cannot set or alter; older ones that do not
+// send it still send Origin on a POST. A request carrying neither is refused.
+//
+// This is for endpoints only our own pages call. The sign-in pages are meant
+// to be reached from other sites and must not use it.
+function same_origin_request($request) {
+  $site = $request->getHeaderLine('Sec-Fetch-Site');
+  if($site !== '')
+    return $site === 'same-origin';
+
+  $origin = $request->getHeaderLine('Origin');
+  return $origin !== '' && same_origin($origin, (string)getenv('BASE_URL'));
+}
+
 function same_host($a, $b) {
   $a = idn_normalize_url_host($a) ?: $a;
   $b = idn_normalize_url_host($b) ?: $b;

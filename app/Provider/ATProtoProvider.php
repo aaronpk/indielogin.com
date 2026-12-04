@@ -37,8 +37,13 @@ trait ATProtoProvider {
 
     $query = $request->getQueryParams();
 
+    // Whatever the error says came in on the query string, which anyone can
+    // write, so the message shown is ours and the rest is printed as text
     if(isset($query['error'])) {
-      return $this->_userError($query['error_description']);
+      $description = $query['error_description'] ?? $query['error'];
+      return $this->_userError('The sign-in was cancelled or refused.', [
+        'error_description' => is_string($description) ? $description : '',
+      ]);
     }
 
     $at = ATProto::restore_from_session();

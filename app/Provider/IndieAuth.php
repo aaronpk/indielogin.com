@@ -134,12 +134,12 @@ trait IndieAuth {
 
       if(!$newAuthorizationEndpoint) {
         $userlog->warning('No authorization endpoint found', ['response' => $auth, 'expected' => $_SESSION['expected_me']]);
-        return $this->_userError('Error verifying the login attempt. Could not find an authorization endpoint at the profile URL returned (<b>'.e(display_url_host($auth['me'])).'</b>)');
+        return $this->_userErrorHtml('Error verifying the login attempt. Could not find an authorization endpoint at the profile URL returned (<b>'.e(display_url_host($auth['me'])).'</b>)');
       }
 
       if($_SESSION['login_request']['authorization_endpoint'] != $newAuthorizationEndpoint) {
         $userlog->warning('IndieAuth user mismatch', ['response' => $auth, 'expected' => $_SESSION['expected_me']]);
-        return $this->_userError('Error verifying the login attempt. The profile URL returned (<b>'.e(display_url_host($auth['me'])).'</b>) doesn\'t have the same authorization endpoint found at <b>'.e(display_url_host($_SESSION['expected_me'])).'</b>');
+        return $this->_userErrorHtml('Error verifying the login attempt. The profile URL returned (<b>'.e(display_url_host($auth['me'])).'</b>) doesn\'t have the same authorization endpoint found at <b>'.e(display_url_host($_SESSION['expected_me'])).'</b>');
       }
     }
 
