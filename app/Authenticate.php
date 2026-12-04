@@ -505,7 +505,7 @@ class Authenticate {
 
     if(!isset($params['client_id'])) {
       $errors[] = 'The request is missing the client_id parameter';
-    } else if(!is_string($params['client_id']) || !\p3k\url\is_url($params['client_id'])) {
+    } else if(!strict_url($params['client_id'])) {
       $errors[] = 'The client_id parameter provided is not a URL';
     } else if(strpos($params['client_id'], '.') === false && parse_url($params['client_id'],PHP_URL_HOST) != 'localhost') {
       $errors[] = 'The client_id parameter must be a full URL';
@@ -528,7 +528,7 @@ class Authenticate {
 
     if(!isset($params['redirect_uri'])) {
       $errors[] = 'The request is missing the redirect_uri parameter';
-    } else if(!is_string($params['redirect_uri']) || !\p3k\url\is_url($params['redirect_uri'])) {
+    } else if(!strict_url($params['redirect_uri'])) {
       $errors[] = 'The redirect_uri parameter provided is not a complete URL';
     } else {
       $redirect_uri = $params['redirect_uri'];

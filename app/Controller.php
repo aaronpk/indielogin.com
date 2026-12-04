@@ -75,6 +75,13 @@ class Controller {
 
     $login = json_decode($login, true);
 
+    // Only a code issued to the demo, to be sent back to this address
+    if(($login['client_id'] ?? null) !== getenv('BASE_URL')
+      || ($login['redirect_uri'] ?? null) !== getenv('BASE_URL').'demo_redirect') {
+      $response = new Response();
+      return $response->withHeader('Location', '/?error=code_expired')->withStatus(302);
+    }
+
     $log = ORM::for_table('logins')->where('code', $params['code'])->find_one();
 
     if(!$log) {

@@ -271,3 +271,17 @@ Run the tests with:
 ```sh
 php tests/escaping.php
 ```
+
+## Application URLs
+
+A `client_id` or `redirect_uri` has to pass `strict_url()`: http or https, a
+plain hostname with an optional port, and only the characters a URL may
+contain. That leaves out usernames, backslashes, whitespace and quotes, which
+PHP's `parse_url()` and a browser do not read the same way. A check made on
+the host PHP sees is worth nothing if the browser then goes to a different one.
+
+Run its tests with:
+
+```sh
+php tests/validation.php
+```

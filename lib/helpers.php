@@ -462,6 +462,36 @@ function urls_are_equivalent($a, $b) {
   return $a == $b;
 }
 
+// Whether this is an http or https URL that every parser reads the same way.
+//
+// Used for the URLs of applications, client_id and redirect_uri, where what is
+// checked here has to be what a browser later acts on. PHP's parse_url() and a
+// browser disagree about some strings: https://evil.example\@app.example/ has
+// the host app.example to PHP, with "evil.example\" as a username, while a
+// browser treats the backslash as a slash and goes to evil.example. So only
+// the characters a URL may contain are allowed, which leaves out the
+// backslash, whitespace, quotes and angle brackets, and the part before the
+// path has to be a hostname and an optional port and nothing else, which
+// leaves out usernames.
+function strict_url($url) {
+  if(!is_string($url) || !\p3k\url\is_url($url))
+    return false;
+
+  if(!preg_match('/^[A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]+$/D', $url))
+    return false;
+
+  if(!preg_match('/^https?:\/\/([A-Za-z0-9.\-]+)(:[0-9]{1,5})?(?:[\/?#]|$)/', $url, $match))
+    return false;
+
+  // And PHP has to agree about which host that is, since the checks made on
+  // these URLs afterwards go by parse_url()
+  $parts = parse_url($url);
+
+  return is_array($parts)
+    && !isset($parts['user']) && !isset($parts['pass'])
+    && strcasecmp($parts['host'] ?? '', $match[1]) === 0;
+}
+
 // Whether two URLs have the same scheme, host and port
 function same_origin($a, $b) {
   $origin = function($url) {

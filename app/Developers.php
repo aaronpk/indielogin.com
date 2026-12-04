@@ -49,7 +49,9 @@ class Developers {
       'client_id' => getenv('BASE_URL'),
       'redirect_uri' => getenv('BASE_URL').'developers/redirect',
       'state' => generate_state('developer'),
-      'code_challenge' => pkce_code_challenge(generate_pkce_code_verifier()),
+      // Kept under a name of its own: the providers a person may sign in
+      // with keep a verifier in the session too, and would replace this one
+      'code_challenge' => pkce_code_challenge($_SESSION['developer.code_verifier'] = bin2hex(random_bytes(28))),
       'code_challenge_method' => 'S256',
       'me' => $params['me'],
     ]));
@@ -68,7 +70,8 @@ class Developers {
     // a person's browser through a login of their own choosing and leave that
     // browser signed in to the registration area as somebody else.
     $expected = $_SESSION['developer.state'] ?? false;
-    unset($_SESSION['developer.state']);
+    $code_verifier = $_SESSION['developer.code_verifier'] ?? '';
+    unset($_SESSION['developer.state'], $_SESSION['developer.code_verifier']);
 
     if(!$expected || !is_string($params['state'] ?? null) || !hash_equals($expected, $params['state'])) {
       $userlog->warning('Developer sign-in state did not match');
@@ -93,6 +96,21 @@ class Developers {
     // Make sure this code was issued to us and not to some other application
     if(($login['client_id'] ?? null) !== getenv('BASE_URL') || empty($login['me'])) {
       $userlog->warning('Developer sign-in got a code issued to another client');
+      return $this->_flash('developer_error', 'Something went wrong signing you in. Please try again.', '/developers');
+    }
+
+    // And that it was issued for the request this browser made: sent back to
+    // this address, and bound to the verifier in this session. These are the
+    // checks the token endpoint makes for every other application, and
+    // reading the code out of redis must not be a way around them. Without
+    // them, a code for this site that was delivered somewhere else, or issued
+    // to somebody else's request, would sign its holder in here.
+    $challenge = $login['code_challenge'] ?? null;
+
+    if(($login['redirect_uri'] ?? null) !== getenv('BASE_URL').'developers/redirect'
+      || !is_string($challenge) || $code_verifier === ''
+      || !hash_equals($challenge, pkce_code_challenge($code_verifier))) {
+      $userlog->warning('Developer sign-in got a code issued for another request');
       return $this->_flash('developer_error', 'Something went wrong signing you in. Please try again.', '/developers');
     }
 
@@ -361,7 +379,7 @@ class Developers {
 
     $url = \p3k\url\build_url($parts);
 
-    return \p3k\url\is_url($url) ? $url : false;
+    return strict_url($url) ? $url : false;
   }
 
   private function _registerError($message) {

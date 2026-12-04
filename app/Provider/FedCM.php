@@ -64,7 +64,7 @@ trait FedCM {
       return $this->_fedcmError('session_expired');
 
     if(!is_string($params['code'] ?? null) || !is_string($params['metadata_endpoint'] ?? null)
-      || !\p3k\url\is_url($params['metadata_endpoint']))
+      || !strict_url($params['metadata_endpoint']))
       return $this->_fedcmError('invalid_request');
 
     // The verifier is about to be sent to whatever this document names, so on
@@ -78,7 +78,7 @@ trait FedCM {
     $metadata = json_decode($res['body'], true);
 
     if(!is_array($metadata) || !is_string($metadata['token_endpoint'] ?? null)
-      || !\p3k\url\is_url($metadata['token_endpoint'])) {
+      || !strict_url($metadata['token_endpoint'])) {
       return (new JsonResponse([
               'error' => 'invalid_indieauth_response',
             ]))->withStatus(400);      
