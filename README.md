@@ -161,6 +161,10 @@ signs a one-time challenge with `ssh-keygen -Y sign` and pastes the result back.
 The signature has to be made for this site's hostname as its namespace, so a
 signature made for git, or for any other site, does not count here.
 
+In an `authorized_keys` file, most options are ignored. A key whose line has
+`from=`, `expiry-time=`, `verify-required` or `cert-authority` is left out,
+since reading it as a plain key would drop a limit its owner set.
+
 OpenSSH's signature format (SSHSIG) carries the key that made it, so a listed
 fingerprint is enough: the signature is checked with the key it carries, and
 that key is looked for in the list. Ed25519, ECDSA (P-256, P-384, P-521), RSA

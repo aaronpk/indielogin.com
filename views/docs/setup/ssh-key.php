@@ -16,6 +16,8 @@ $sshCommand = fn($user) => 'ssh '.($ssh['port'] != 22 ? '-p '.$ssh['port'].' ' :
 
   <p>Ed25519, ECDSA and RSA keys work, as do keys on a hardware security key.</p>
 
+  <p>In an <code>authorized_keys</code> file, a key whose line has an option limiting where or when it may be used (<code>from=</code>, <code>expiry-time=</code>, <code>verify-required</code>) or marking it as a certificate authority (<code>cert-authority</code>) is left out, since those can't be checked here. Other options are ignored.</p>
+
   <?php if($ssh): ?>
     <p>When you sign in, there are two ways to prove the key is yours: connect with <code>ssh</code>, or sign a challenge and paste it in.</p>
   <?php endif ?>

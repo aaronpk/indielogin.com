@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"io"
 	"net"
@@ -192,6 +193,37 @@ func TestConfirm(t *testing.T) {
 	}
 	if len(api.approvals) != 1 || api.approvals[0]["key"] != keyLine(key) || api.approvals[0]["user"] != "example.com" {
 		t.Errorf("approvals = %v", api.approvals)
+	}
+}
+
+// An RSA key signs in with a SHA-2 signature, which is what OpenSSH has sent
+// since 7.2, and not with the original "ssh-rsa" one, which is over SHA-1.
+func TestRSAKeyNeedsASHA2Signature(t *testing.T) {
+	private, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := &stubAPI{listed: map[string][]string{"example.com": {keyLine(key)}}}
+	addr := startServer(t, api)
+
+	client, err := dial(t, addr, "example.com", []ssh.Signer{key}, nil)
+	if err != nil {
+		t.Fatalf("an RSA key signing with SHA-2 was refused: %v", err)
+	}
+	client.Close()
+
+	sha1Only, err := ssh.NewSignerWithAlgorithms(key.(ssh.AlgorithmSigner), []string{ssh.KeyAlgoRSA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err = dial(t, addr, "example.com", []ssh.Signer{sha1Only}, nil)
+	if err == nil {
+		client.Close()
+		t.Fatal("an RSA key signing with SHA-1 was accepted")
 	}
 }
 

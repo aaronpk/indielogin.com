@@ -193,10 +193,28 @@ func (s *Server) handle(conn net.Conn, address string) {
 	}
 }
 
+var publicKeyAuthAlgorithms = []string{
+	ssh.KeyAlgoED25519,
+	ssh.KeyAlgoSKED25519,
+	ssh.KeyAlgoECDSA256,
+	ssh.KeyAlgoECDSA384,
+	ssh.KeyAlgoECDSA521,
+	ssh.KeyAlgoSKECDSA256,
+	ssh.KeyAlgoRSASHA256,
+	ssh.KeyAlgoRSASHA512,
+}
+
 func (s *Server) config(state *authState) *ssh.ServerConfig {
 	config := &ssh.ServerConfig{
 		ServerVersion: "SSH-2.0-IndieLogin",
 		MaxAuthTries:  maxAuthTries,
+
+		// The signatures a key may prove itself with. Left unset, the library
+		// also takes "ssh-rsa", which is an RSA signature over SHA-1, and DSA
+		// keys. This is the same list as the website accepts for a signature
+		// pasted into the sign-in page (app/SSH/PublicKey.php), so that a key
+		// is good for both ways of signing in or for neither.
+		PublicKeyAuthAlgorithms: publicKeyAuthAlgorithms,
 
 		PublicKeyCallback: func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 			line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
