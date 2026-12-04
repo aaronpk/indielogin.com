@@ -60,6 +60,51 @@ function asset($path) {
   return $mtime ? $path.'?v='.$mtime : $path;
 }
 
+// A random value made once for each request. A <script> written into a page
+// only runs if it carries this as its nonce, so a script that got into the
+// page some other way does not run.
+function csp_nonce() {
+  static $nonce = null;
+  return $nonce ??= base64_encode(random_bytes(18));
+}
+
+// Headers sent with every response, to limit what a mistake elsewhere can do.
+//
+// The Content-Security-Policy means that markup which reaches a page unescaped
+// still cannot run as script: scripts are allowed only from our own files,
+// from the icon library the layout loads, and from inline blocks carrying
+// this request's nonce. Inline event handlers and javascript: links do not run
+// at all, so templates must not use them.
+//
+// Left out on purpose:
+// - form-action. The sign-in forms post here and are then redirected to the
+//   application, and browsers apply the directive to that redirect too.
+// - A tight connect-src. FedCM fetches from whichever IndieAuth server the
+//   visitor's browser has registered, which can be on any host.
+// - style-src without 'unsafe-inline'. The templates and the icon library
+//   both use inline styles.
+function security_headers($response) {
+  $csp = [
+    "default-src 'self'",
+    "script-src 'self' 'nonce-".csp_nonce()."' https://use.fontawesome.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self' https:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ];
+
+  return $response
+    ->withHeader('Content-Security-Policy', implode('; ', $csp))
+    // For browsers that do not know frame-ancestors
+    ->withHeader('X-Frame-Options', 'DENY')
+    ->withHeader('X-Content-Type-Options', 'nosniff')
+    // The address of a sign-in page carries the application's state and the
+    // codes of the sign-in in progress, and is nobody else's business
+    ->withHeader('Referrer-Policy', 'same-origin');
+}
+
 function redirect_response($url, $code=302) {
   $response = new \Laminas\Diactoros\Response();
   return $response->withHeader('Location', $url)->withStatus($code);

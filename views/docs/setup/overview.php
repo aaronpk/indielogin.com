@@ -40,7 +40,7 @@
 
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // Each of these used to be a section of this one page. Links to them, with
 // the section after the #, still arrive here, so send them on to its page.
 (function(){

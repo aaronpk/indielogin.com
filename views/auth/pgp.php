@@ -23,7 +23,7 @@
   </div>
 
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 $(function(){
 
   // Disable the submit button until it looks like there is signed text in the box.

@@ -19,7 +19,7 @@
   </div>
 
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 $(function(){
 
   $("#send-email").click(function(){

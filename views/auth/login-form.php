@@ -23,7 +23,7 @@
 
 </div>
 <script src="<?= e(asset('/assets/fedcm.js')) ?>"></script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 $(function(){
   // Save the URL entered and restore it next time they come back
   if(window.localStorage) {

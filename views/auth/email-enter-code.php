@@ -23,7 +23,7 @@
   </div>
 
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 $(function(){
 
   $("#verify-code").click(function(){

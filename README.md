@@ -272,6 +272,17 @@ Run the tests with:
 php tests/escaping.php
 ```
 
+Every response also carries a Content-Security-Policy (`security_headers()` in
+`lib/helpers.php`), so that markup which does reach a page unescaped still
+cannot run as script. It has two consequences for templates:
+
+- An inline `<script>` needs `nonce="<?= e(csp_nonce()) ?>"`, or it will not run.
+- Inline event handlers (`onclick`, `onsubmit`) and `javascript:` links do not
+  run at all. Put the behavior in `public/assets/script.js`; a form that needs
+  confirming takes a `data-confirm` message.
+
+`tests/escaping.php` checks both.
+
 ## Application URLs
 
 A `client_id` or `redirect_uri` has to pass `strict_url()`: http or https, a

@@ -75,7 +75,7 @@ if($server) {
   </div>
 
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 $(function(){
 
   // Disable the submit button until it looks like there is a signature in the

@@ -136,5 +136,24 @@ foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/.
 }
 ok('no template has an inline event handler', $handlers === [], implode(', ', $handlers));
 
+// The Content-Security-Policy only runs an inline script that carries the
+// nonce, so one without it would silently stop working
+$bare = [];
+foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../views')) as $file) {
+  if($file->isFile() && preg_match('/<script(?![^>]*\b(src|nonce)=)[^>]*>/i', file_get_contents($file->getPathname())))
+    $bare[] = $file->getFilename();
+}
+ok('every inline script carries the nonce', $bare === [], implode(', ', $bare));
+
+echo "security headers\n";
+
+$response = security_headers(new Laminas\Diactoros\Response\HtmlResponse('x'));
+$csp = $response->getHeaderLine('Content-Security-Policy');
+ok('the policy names this request\'s nonce', strpos($csp, "'nonce-".csp_nonce()."'") !== false);
+ok('and does not allow inline scripts otherwise', !preg_match("/script-src[^;]*'unsafe-(inline|eval)'/", $csp));
+ok('the nonce is the same throughout a request', csp_nonce() === csp_nonce());
+ok('no framing', strpos($csp, "frame-ancestors 'none'") !== false && $response->getHeaderLine('X-Frame-Options') === 'DENY');
+ok('no content sniffing', $response->getHeaderLine('X-Content-Type-Options') === 'nosniff');
+
 printf("\n%d passed, %d failed\n", $passed, $failed);
 exit($failed ? 1 : 0);
