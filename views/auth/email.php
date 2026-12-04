@@ -7,7 +7,7 @@
     <p>Click to receive a one-time code to your email address.</p>
 
     <form action="/auth/send_email" method="POST">
-      <input type="hidden" id="code" name="code" value="<?= $code ?>">
+      <input type="hidden" id="code" name="code" value="<?= e($code) ?>">
 
       <div class="form-group">
         <input type="email" disabled="disabled" class="form-control" value="<?= e($email) ?>">

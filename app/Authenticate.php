@@ -579,7 +579,7 @@ class Authenticate {
       $errors[] = 'The PKCE code challenge value is not correct. Check that you are sending a sha256 url-encoded hash.';
     } else if(!empty($params['code_challenge'])) {
       // Check that the code challenge looks like a S256 hash to early detect common mistakes
-      if(!preg_match('/[a-zA-Z0-9-_]{43}/', $params['code_challenge'])) {
+      if(!preg_match('/^[a-zA-Z0-9_-]{43}$/D', $params['code_challenge'])) {
         $errors[] = 'The PKCE code challenge value is not correct. Check that you are sending a sha256 url-encoded hash.';
       }
 

@@ -65,8 +65,12 @@ function redirect_response($url, $code=302) {
   return $response->withHeader('Location', $url)->withStatus($code);
 }
 
+// Escape a value for printing in a page, as text or inside a quoted
+// attribute. The flags are spelled out so that both kinds of quote are always
+// escaped whatever the PHP version's defaults, and bytes that are not valid
+// UTF-8 are replaced, where the default would return an empty string.
 function e($text) {
-  return htmlspecialchars($text);
+  return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function j($json) {

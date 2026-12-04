@@ -111,5 +111,30 @@ foreach(['code', 'icon', 'display'] as $field) {
   ]);
 }
 
+echo "other pages\n";
+
+escapes('demo: me', 'demo', ['me' => PAYLOAD]);
+escapes('email code: error', 'auth/email-enter-code', ['error' => PAYLOAD, 'code' => 'code']);
+escapes('email code: code', 'auth/email-enter-code', ['error' => '', 'code' => PAYLOAD]);
+escapes('email error', 'auth/email-error', ['error' => PAYLOAD]);
+
+echo "e()\n";
+
+ok('escapes both kinds of quote', e('\'"') === '&#039;&quot;');
+ok('accepts null', e(null) === '');
+ok('keeps the rest of a string with invalid UTF-8', strpos(e("a\xffb<"), '&lt;') !== false);
+
+echo "inline scripts\n";
+
+// A value escaped for HTML is not safe inside a script in an attribute, where
+// the browser undoes the escaping before running it. Confirmation messages go
+// in data-confirm instead, which script.js reads as text.
+$handlers = [];
+foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../views')) as $file) {
+  if($file->isFile() && preg_match('/\son[a-z]+\s*=/i', file_get_contents($file->getPathname())))
+    $handlers[] = $file->getFilename();
+}
+ok('no template has an inline event handler', $handlers === [], implode(', ', $handlers));
+
 printf("\n%d passed, %d failed\n", $passed, $failed);
 exit($failed ? 1 : 0);

@@ -45,8 +45,11 @@ class Controller {
       'client_id' => getenv('BASE_URL'),
       'redirect_uri' => getenv('BASE_URL').'demo_redirect',
       'state' => generate_state('demo'),
-      'code_challenge' => generate_pkce_code_verifier(),
-      'me' => $query['me'],
+      // A real S256 challenge. This used to send the verifier itself, which
+      // only passed because the check on the challenge was a loose one.
+      'code_challenge' => pkce_code_challenge(generate_pkce_code_verifier()),
+      'code_challenge_method' => 'S256',
+      'me' => $query['me'] ?? '',
     ];
 
     $authorize_url = '/authorize?'.http_build_query($params);

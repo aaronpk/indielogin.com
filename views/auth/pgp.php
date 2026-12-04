@@ -7,7 +7,7 @@
     <p>Sign the string below with your PGP key.</p>
 
     <form action="/auth/verify_pgp_challenge" method="POST">
-      <input type="hidden" id="code" name="code" value="<?= $code ?>">
+      <input type="hidden" id="code" name="code" value="<?= e($code) ?>">
 
       <div class="form-group">
         <textarea class="form-control" id="signed" name="signed" rows="3"><?= e($code) ?></textarea>

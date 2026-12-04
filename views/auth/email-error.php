@@ -3,7 +3,7 @@
 <div class="container container-narrow">
 
   <?php if($error): ?>
-    <div class="alert alert-warning"><?= $error ?></div>
+    <div class="alert alert-warning"><?= e($error) ?></div>
   <?php endif ?>
 
   <p>Please go back to the application and try again.</p>

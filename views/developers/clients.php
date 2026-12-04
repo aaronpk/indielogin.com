@@ -88,7 +88,7 @@
               <td class="text-right">
                 <?php if(!$client->date_last_used && $client->client_id !== getenv('BASE_URL')): ?>
                   <form action="/developers/clients/delete" method="post"
-                        onsubmit="return confirm('Delete <?= e($client->client_id) ?>?')">
+                        data-confirm="<?= e('Delete '.$client->client_id.'?') ?>">
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="id" value="<?= e($client->id) ?>">
                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete this application"
