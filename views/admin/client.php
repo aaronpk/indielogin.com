@@ -55,7 +55,7 @@ $client_host = parse_url($client->client_id ?? '', PHP_URL_HOST);
     <h3>Status</h3>
 
     <form action="<?= $action ?>/active" method="post" class="mb-3"
-          <?php if($client->active): ?>onsubmit="return confirm(<?= e(json_encode('Deactivate '.$client->client_id.'? It will no longer be able to sign anyone in.')) ?>)"<?php endif ?>>
+          <?php if($client->active): ?>data-confirm="<?= e('Deactivate '.$client->client_id.'? It will no longer be able to sign anyone in.') ?>"<?php endif ?>>
       <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
       <?php if($client->active): ?>
         <p>Active: this client can sign people in.</p>
@@ -100,7 +100,7 @@ $client_host = parse_url($client->client_id ?? '', PHP_URL_HOST);
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <code class="admin-url"><?= e($uri->redirect_uri ?? '') ?></code>
             <form action="<?= $action ?>/redirect_uris/delete" method="post"
-                  onsubmit="return confirm(<?= e(json_encode('Remove '.$uri->redirect_uri.'?')) ?>)">
+                  data-confirm="<?= e('Remove '.$uri->redirect_uri.'?') ?>">
               <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
               <input type="hidden" name="id" value="<?= e($uri->id) ?>">
               <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove <?= e($uri->redirect_uri ?? '') ?>">&times;</button>

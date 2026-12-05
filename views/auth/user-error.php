@@ -3,7 +3,8 @@
 <div class="container container-narrow">
 
   <?php if($error): ?>
-    <div class="alert alert-warning"><?= $error ?></div>
+    <?php // Plain text unless the caller built the markup itself and said so ?>
+    <div class="alert alert-warning"><?= empty($error_is_html) ? e($error) : $error ?></div>
   <?php endif ?>
 
   <?php if(isset($opts['found'])): ?>
@@ -20,7 +21,7 @@
   <?php endif ?>
 
   <?php if(isset($opts['response_code']) && $opts['response_code']): ?>
-    <p>Response Code: <code><?= $opts['response_code'] ?></code></p>
+    <p>Response Code: <code><?= e($opts['response_code']) ?></code></p>
   <?php endif ?>
 
   <?php if(isset($opts['response']) && $opts['response']): ?>

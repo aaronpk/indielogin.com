@@ -163,7 +163,7 @@ class Admin {
     // redirect URI byte for byte with the one in the request
     $redirect_uri = trim((string)($request->getParsedBody()['redirect_uri'] ?? ''));
 
-    if(!preg_match('/^https?:\/\//i', $redirect_uri) || !\p3k\url\is_url($redirect_uri))
+    if(!strict_url($redirect_uri))
       return $this->_clientFlash($client, 'admin_error', 'That is not a complete http or https URL.');
 
     $exists = ORM::for_table('redirect_uris')

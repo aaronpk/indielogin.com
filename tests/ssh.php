@@ -124,7 +124,7 @@ $ed = trim(vector('ed25519.pub'));
 [$edType, $edB64] = preg_split('/\s+/', $ed);
 
 accepts('authorized_keys line with options and a comment',
-  'restrict,from="10.0.0.1,192.168.0.0/16" '.$ed."\n", vector('ed25519.sig'), $challenge);
+  'restrict,no-pty,environment="A=b c" '.$ed."\n", vector('ed25519.sig'), $challenge);
 accepts('option with a quoted space before the key',
   'command="echo hello world" '.$edType.' '.$edB64.' laptop'."\n", vector('ed25519.sig'), $challenge);
 accepts('GitHub .keys file: several keys, no comments',
@@ -136,6 +136,24 @@ accepts('fingerprint as ssh-keygen -l prints it',
   '256 '.fingerprint('ed25519.pub').' test-ed25519@example.com (ED25519)'."\n", vector('ed25519.sig'), $challenge);
 accepts('fingerprint with base64 padding',
   fingerprint('ed25519.pub')."=\n", vector('ed25519.sig'), $challenge);
+
+// A key limited by an option that cannot be checked here is not a key that
+// may sign in. Reading it as a plain key would drop the limit its owner set.
+foreach([
+  'from=' => 'from="10.0.0.1,192.168.0.0/16"',
+  'from= after another option' => 'restrict,from="10.0.0.1"',
+  'expiry-time=' => 'expiry-time="20200101"',
+  'verify-required' => 'verify-required',
+  'cert-authority' => 'cert-authority',
+  'cert-authority with principals' => 'cert-authority,principals="alice"',
+  'in capitals' => 'Cert-Authority',
+] as $label => $options) {
+  rejects('key with '.$label, $options.' '.$ed."\n", vector('ed25519.sig'), $challenge, NS, 'limits where or when');
+}
+rejects('a restricted key beside another key is still left out',
+  'from="10.0.0.1" '.$ed."\n".vector('rsa.pub'), vector('ed25519.sig'), $challenge, NS, 'does not list');
+accepts('the same key listed again without the option counts',
+  'from="10.0.0.1" '.$ed."\n".$ed."\n", vector('ed25519.sig'), $challenge);
 
 $list = KeyList::parse(vector('rsa.pub').fingerprint('nistp256.pub')."\n".'garbage line'."\n".$ed."\n");
 ok('a mixed file is read as 2 keys and 1 fingerprint', count($list->keys) == 2 && count($list->fingerprints) == 1);

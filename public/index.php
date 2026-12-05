@@ -108,4 +108,4 @@ try {
   ]), $e->getStatusCode(), $e->getHeaders());
 }
 
-(new Laminas\HttpHandlerRunner\Emitter\SapiEmitter)->emit($response);
+(new Laminas\HttpHandlerRunner\Emitter\SapiEmitter)->emit(security_headers($response));

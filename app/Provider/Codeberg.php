@@ -91,7 +91,7 @@ trait Codeberg {
     // Verify that the Codeberg user that we expected signed in
     if(strtolower($profile['login']) != strtolower($_SESSION['codeberg_expected_user'])) {
       $userlog->warning('Codeberg user mismatch', ['profile' => $profile, 'expected' => $_SESSION['codeberg_expected_user']]);
-      return $this->_userError('You logged in to Codeberg as <b>'.$profile['login'].'</b> but your website links to <b>'.$_SESSION['codeberg_expected_user'].'</b>');
+      return $this->_userErrorHtml('You logged in to Codeberg as <b>'.e($profile['login']).'</b> but your website links to <b>'.e($_SESSION['codeberg_expected_user']).'</b>');
     }
 
     $verified = false;
@@ -158,7 +158,7 @@ trait Codeberg {
         'profile' => $profile,
         'expected' => $_SESSION['expected_me']
       ]);
-      return $this->_userError($linked_to.' Make sure you link to <b>'.$expected.'</b> in your Codeberg profile.');
+      return $this->_userErrorHtml($linked_to.' Make sure you link to <b>'.$expected.'</b> in your Codeberg profile.');
     }
 
     $userlog->info('Successful Codeberg login', ['username' => $_SESSION['codeberg_expected_user']]);

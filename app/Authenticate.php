@@ -40,105 +40,12 @@ class Authenticate {
     unset($_SESSION['ssh_challenge']);
     unset($_SESSION['email_challenge']);
 
-    // Check that the application provided all the necessary parameters
+    [$login_request, $errors] = $this->_validateLoginRequest($params);
 
-    $errors = [];
-
-    $client_id = false;
-    $redirect_uri = false;
-    $state = false;
-
-    if(!isset($params['client_id'])) {
-      $errors[] = 'The request is missing the client_id parameter';
-    } else if(!\p3k\url\is_url($params['client_id'])) {
-      $errors[] = 'The client_id parameter provided is not a URL';
-    } else if(strpos($params['client_id'], '.') === false && parse_url($params['client_id'],PHP_URL_HOST) != 'localhost') {
-      $errors[] = 'The client_id parameter must be a full URL';
-    } else {
-      $client_id = $params['client_id'];
-    }
-
-    $client = false;
-    if($client_id) {
-      $client = ORM::for_table('clients')->where('client_id', $client_id)->find_one();
-      if(!$client) {
-        $errors[] = 'This client_id is not registered ('.htmlspecialchars($client_id).')'
-          .(client_registration_enabled()
-            ? '. The developer can register it at '.getenv('BASE_URL').'developers'
-            : '');
-      } elseif(!$client->active) {
-        $errors[] = 'This client_id has been deactivated ('.htmlspecialchars($client_id).')';
-      }
-    }
-
-    if(!isset($params['redirect_uri'])) {
-      $errors[] = 'The request is missing the redirect_uri parameter';
-    } else if(!\p3k\url\is_url($params['redirect_uri'])) {
-      $errors[] = 'The redirect_uri parameter provided is not a complete URL';
-    } else {
-      $redirect_uri = $params['redirect_uri'];
-
-      // check that the redirect uri is on the same domain as the client id,
-      // or that the redirect uri is a subdomain of the client id
-      if($client_id) {
-        $client_host = parse_url($client_id, PHP_URL_HOST);
-        $redirect_host = parse_url($redirect_uri, PHP_URL_HOST);
-        // TODO: need to somehow prevent TLDs like .co.uk from being used as a client_id
-        // The second test has to be a suffix match, not a substring match:
-        // client_id example.com would otherwise accept a redirect_uri on
-        // foo.example.com.evil.net, because that host contains ".example.com"
-        if(
-          ($client_host != $redirect_host)
-          &&
-          !str_ends_with($redirect_host, '.'.$client_host)
-        ) {
-          if($client) {
-            // If the client_id and redirect_uri have a different domain, ensure it's registered
-            $registered = ORM::for_table('redirect_uris')
-              ->where('client_id', $client->id)
-              ->where('redirect_uri', $redirect_uri)
-              ->find_one();
-          } else {
-            $registered = false;
-          }
-          if(!$registered) {
-            $errors[] = 'The client_id and redirect_uri must be on the same domain';
-          }
-        }
-      }
-    }
-
-    if(!isset($params['state'])) {
-      $errors[] = 'The request is missing the state parameter';
-    } else {
-      $state = $params['state'];
-    }
-
-    $code_challenge = null;
-    if(!empty($params['code_challenge'])) {
-      // Check that the code challenge looks like a S256 hash to early detect common mistakes
-      if(!preg_match('/[a-zA-Z0-9-_]{43}/', $params['code_challenge'])) {
-        $errors[] = 'The PKCE code challenge value is not correct. Check that you are sending a sha256 url-encoded hash.';
-      }
-
-      $code_challenge = $params['code_challenge'];
-    }
-
-    if(isset($params['code_challenge_method']) && $params['code_challenge_method'] != 'S256') {
-      $errors[] = 'Unsupported code_challenge_method';
-    }
-
-    if($client && $client->pkce_required && empty($params['code_challenge'])) {
-      $errors[] = 'PKCE code_challenge is required';
-    }
-
-    $login_request = [
-      'client_id' => $client_id,
-      'redirect_uri' => $redirect_uri,
-      'state' => $state,
-      'code_challenge' => $code_challenge,
-    ];
-
+    $client_id = $login_request['client_id'];
+    $redirect_uri = $login_request['redirect_uri'];
+    $state = $login_request['state'];
+    $code_challenge = $login_request['code_challenge'];
 
     if(count($errors)) {
       $devlog->info('Bad auth request', ['errors' => $errors, 'params' => $params]);
@@ -581,6 +488,122 @@ class Authenticate {
     return $this->_startAuthenticate($stored['login_request'], $stored['details']);
   }
 
+  // Check the parameters an application starts a sign-in with. Everything that
+  // begins a sign-in goes through here, so that there is one set of rules for
+  // which client may ask and where the person may be sent afterwards.
+  //
+  // Returns the login request and a list of what is wrong with it. The request
+  // is only fit to be stored or acted on when that list is empty.
+  private function _validateLoginRequest(array $params): array {
+    // Check that the application provided all the necessary parameters
+
+    $errors = [];
+
+    $client_id = false;
+    $redirect_uri = false;
+    $state = false;
+
+    if(!isset($params['client_id'])) {
+      $errors[] = 'The request is missing the client_id parameter';
+    } else if(!strict_url($params['client_id'])) {
+      $errors[] = 'The client_id parameter provided is not a URL';
+    } else if(strpos($params['client_id'], '.') === false && parse_url($params['client_id'],PHP_URL_HOST) != 'localhost') {
+      $errors[] = 'The client_id parameter must be a full URL';
+    } else {
+      $client_id = $params['client_id'];
+    }
+
+    $client = false;
+    if($client_id) {
+      $client = ORM::for_table('clients')->where('client_id', $client_id)->find_one();
+      if(!$client) {
+        $errors[] = 'This client_id is not registered ('.htmlspecialchars($client_id).')'
+          .(client_registration_enabled()
+            ? '. The developer can register it at '.getenv('BASE_URL').'developers'
+            : '');
+      } elseif(!$client->active) {
+        $errors[] = 'This client_id has been deactivated ('.htmlspecialchars($client_id).')';
+      }
+    }
+
+    if(!isset($params['redirect_uri'])) {
+      $errors[] = 'The request is missing the redirect_uri parameter';
+    } else if(!strict_url($params['redirect_uri'])) {
+      $errors[] = 'The redirect_uri parameter provided is not a complete URL';
+    } else {
+      $redirect_uri = $params['redirect_uri'];
+
+      // check that the redirect uri is on the same domain as the client id,
+      // or that the redirect uri is a subdomain of the client id
+      if($client_id) {
+        $client_host = parse_url($client_id, PHP_URL_HOST);
+        $redirect_host = parse_url($redirect_uri, PHP_URL_HOST);
+        // TODO: need to somehow prevent TLDs like .co.uk from being used as a client_id
+        // The second test has to be a suffix match, not a substring match:
+        // client_id example.com would otherwise accept a redirect_uri on
+        // foo.example.com.evil.net, because that host contains ".example.com"
+        if(
+          ($client_host != $redirect_host)
+          &&
+          !str_ends_with($redirect_host, '.'.$client_host)
+        ) {
+          if($client) {
+            // If the client_id and redirect_uri have a different domain, ensure it's registered
+            $registered = ORM::for_table('redirect_uris')
+              ->where('client_id', $client->id)
+              ->where('redirect_uri', $redirect_uri)
+              ->find_one();
+          } else {
+            $registered = false;
+          }
+          if(!$registered) {
+            $errors[] = 'The client_id and redirect_uri must be on the same domain';
+          }
+        }
+      }
+    }
+
+    // The state is the application's own and is handed back to it untouched,
+    // so nothing is assumed about what is in it beyond being one string of a
+    // sensible length. It is escaped wherever it is put into a page.
+    if(!isset($params['state'])) {
+      $errors[] = 'The request is missing the state parameter';
+    } else if(!is_string($params['state']) || strlen($params['state']) > 2048) {
+      $errors[] = 'The state parameter must be a single string of at most 2048 bytes';
+    } else {
+      $state = $params['state'];
+    }
+
+    $code_challenge = null;
+    if(!empty($params['code_challenge']) && !is_string($params['code_challenge'])) {
+      $errors[] = 'The PKCE code challenge value is not correct. Check that you are sending a sha256 url-encoded hash.';
+    } else if(!empty($params['code_challenge'])) {
+      // Check that the code challenge looks like a S256 hash to early detect common mistakes
+      if(!preg_match('/^[a-zA-Z0-9_-]{43}$/D', $params['code_challenge'])) {
+        $errors[] = 'The PKCE code challenge value is not correct. Check that you are sending a sha256 url-encoded hash.';
+      }
+
+      $code_challenge = $params['code_challenge'];
+    }
+
+    if(isset($params['code_challenge_method']) && $params['code_challenge_method'] != 'S256') {
+      $errors[] = 'Unsupported code_challenge_method';
+    }
+
+    if($client && $client->pkce_required && empty($params['code_challenge'])) {
+      $errors[] = 'PKCE code_challenge is required';
+    }
+
+    $login_request = [
+      'client_id' => $client_id,
+      'redirect_uri' => $redirect_uri,
+      'state' => $state,
+      'code_challenge' => $code_challenge,
+    ];
+
+    return [$login_request, $errors];
+  }
+
   private function _startAuthenticate($login_request, $details) {
     $_SESSION['login_request'] = $login_request;
     $_SESSION['login_request']['provider'] = $details['provider'];
@@ -652,10 +675,23 @@ class Authenticate {
     return $response->withHeader('Location', $redirect)->withStatus(302);
   }
 
+  // $error is plain text and is escaped when it is shown, so it is safe to
+  // build it out of anything: a URL, an exception message, a provider's reply
   private function _userError($error, $opts=[]): ResponseInterface {
     return new HtmlResponse(view('auth/user-error', [
       'title' => 'Error',
       'error' => $error,
+      'opts' => $opts
+    ]));
+  }
+
+  // For the few messages that carry markup of their own. Everything put into
+  // $html that did not come from this file has to go through e() first.
+  private function _userErrorHtml($html, $opts=[]): ResponseInterface {
+    return new HtmlResponse(view('auth/user-error', [
+      'title' => 'Error',
+      'error' => $html,
+      'error_is_html' => true,
       'opts' => $opts
     ]));
   }

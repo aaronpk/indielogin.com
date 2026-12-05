@@ -93,7 +93,7 @@ trait GitHub {
     // Verify that the GitHub user that we expected signed in
     if(strtolower($profile['login']) != strtolower($_SESSION['github_expected_user'])) {
       $userlog->warning('GitHub user mismatch', ['profile' => $profile, 'expected' => $_SESSION['github_expected_user']]);
-      return $this->_userError('You logged in to GitHub as <b>'.$profile['login'].'</b> but your website links to <b>'.$_SESSION['github_expected_user'].'</b>');
+      return $this->_userErrorHtml('You logged in to GitHub as <b>'.e($profile['login']).'</b> but your website links to <b>'.e($_SESSION['github_expected_user']).'</b>');
     }
 
     $verified = false;
@@ -184,7 +184,7 @@ trait GitHub {
         'profile' => $profile,
         'expected' => $_SESSION['expected_me']
       ]);
-      return $this->_userError($linked_to.' Make sure you link to <b>'.$expected.'</b> in your GitHub profile.');
+      return $this->_userErrorHtml($linked_to.' Make sure you link to <b>'.$expected.'</b> in your GitHub profile.');
     }
 
     $userlog->info('Successful GitHub login', ['username' => $_SESSION['github_expected_user']]);

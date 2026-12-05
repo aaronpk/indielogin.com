@@ -44,8 +44,12 @@
 
   <?php
   $base = getenv('BASE_URL');
-  $state = generate_state();
-  $code_challenge = pkce_code_challenge(generate_pkce_code_verifier());
+  // Example values made up for this page. They are not kept in the session:
+  // the ones there belong to a sign-in the visitor may be part way through,
+  // and are neither replaced nor shown.
+  $state = bin2hex(random_bytes(12));
+  $code_verifier = bin2hex(random_bytes(28));
+  $code_challenge = pkce_code_challenge($code_verifier);
   ?>
   <pre><code><?= e(<<<EOT
 <form action="{$base}authorize" method="get">
@@ -85,7 +89,7 @@ EOT
 
   <h2>3. The user is redirected back to your site</h2>
 
-  <p><pre>https://example.com/redirect?state=<?= $_SESSION['state'] ?>&amp;code=<?= $authorization_code=random_string() ?>&amp;iss=<?= urlencode(getenv('BASE_URL')) ?></pre></p>
+  <p><pre>https://example.com/redirect?state=<?= e($state) ?>&amp;code=<?= e($authorization_code=random_string()) ?>&amp;iss=<?= urlencode(getenv('BASE_URL')) ?></pre></p>
 
   <p>If everything is successful, the user will be redirected back to the <code>redirect_uri</code> you specified in the form. You'll see three parameters in the query string, <code>state</code>, <code>iss</code>, and <code>code</code>. Check that the state matches the value you set originally, and check that <code>iss</code> matches <code><?= getenv('BASE_URL') ?></code> in order to confirm the redirect is coming from the legitimate website.</p>
 
@@ -98,10 +102,10 @@ EOT
 Content-Type: application/x-www-form-urlencoded;charset=UTF-8
 Accept: application/json
 
-code=<?= $authorization_code ?>&amp;
+code=<?= e($authorization_code) ?>&amp;
 redirect_uri=https://example.com/redirect&amp;
 client_id=https://example.com/&amp;
-code_verifier=<?= $_SESSION['code_verifier'] ?></pre></p>
+code_verifier=<?= e($code_verifier) ?></pre></p>
 
 
   <p>An example successful response:</p>

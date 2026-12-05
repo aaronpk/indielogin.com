@@ -92,7 +92,7 @@ trait GitLab {
     // Verify that the GitLab user that we expected signed in
     if(strtolower($profile['username']) != strtolower($_SESSION['gitlab_expected_user'])) {
       $userlog->warning('GitLab user mismatch', ['profile' => $profile, 'expected' => $_SESSION['gitlab_expected_user']]);
-      return $this->_userError('You logged in to GitLab as <b>'.$profile['login'].'</b> but your website links to <b>'.$_SESSION['gitlab_expected_user'].'</b>');
+      return $this->_userErrorHtml('You logged in to GitLab as <b>'.e($profile['username']).'</b> but your website links to <b>'.e($_SESSION['gitlab_expected_user']).'</b>');
     }
 
     $verified = false;
@@ -159,7 +159,7 @@ trait GitLab {
         'profile' => $profile,
         'expected' => $_SESSION['expected_me']
       ]);
-      return $this->_userError($linked_to.' Make sure you link to <b>'.$expected.'</b> in your GitLab profile.');
+      return $this->_userErrorHtml($linked_to.' Make sure you link to <b>'.$expected.'</b> in your GitLab profile.');
     }
 
     $userlog->info('Successful GitLab login', ['username' => $_SESSION['gitlab_expected_user']]);

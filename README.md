@@ -161,6 +161,10 @@ signs a one-time challenge with `ssh-keygen -Y sign` and pastes the result back.
 The signature has to be made for this site's hostname as its namespace, so a
 signature made for git, or for any other site, does not count here.
 
+In an `authorized_keys` file, most options are ignored. A key whose line has
+`from=`, `expiry-time=`, `verify-required` or `cert-authority` is left out,
+since reading it as a plain key would drop a limit its owner set.
+
 OpenSSH's signature format (SSHSIG) carries the key that made it, so a listed
 fingerprint is enough: the signature is checked with the key it carries, and
 that key is looked for in the list. Ed25519, ECDSA (P-256, P-384, P-521), RSA
@@ -201,7 +205,7 @@ too.
 
 To run it, on a fresh Debian or Ubuntu VPS:
 
-1. Build it wherever you have Go 1.24 or newer, and copy it over with the
+1. Build it wherever you have Go 1.25 or newer, and copy it over with the
    setup script and the unit. The VPS needs no Go toolchain:
 
    ```sh
@@ -253,4 +257,46 @@ Run its tests with:
 
 ```sh
 php tests/idn.php
+```
+
+## Output escaping
+
+The templates in `views/` do not escape anything by themselves: a value is
+only safe to print once it has been through `e()`. Everything the sign-in
+pages show comes from a request, from the website of the person signing in, or
+from a provider's reply, so all of it goes through `e()`.
+
+An error shown with `_userError()` is plain text and is escaped when it is
+printed. The few messages that carry markup of their own use
+`_userErrorHtml()`, and escape each value they put into it.
+
+Run the tests with:
+
+```sh
+php tests/escaping.php
+```
+
+Every response also carries a Content-Security-Policy (`security_headers()` in
+`lib/helpers.php`), so that markup which does reach a page unescaped still
+cannot run as script. It has two consequences for templates:
+
+- An inline `<script>` needs `nonce="<?= e(csp_nonce()) ?>"`, or it will not run.
+- Inline event handlers (`onclick`, `onsubmit`) and `javascript:` links do not
+  run at all. Put the behavior in `public/assets/script.js`; a form that needs
+  confirming takes a `data-confirm` message.
+
+`tests/escaping.php` checks both.
+
+## Application URLs
+
+A `client_id` or `redirect_uri` has to pass `strict_url()`: http or https, a
+plain hostname with an optional port, and only the characters a URL may
+contain. That leaves out usernames, backslashes, whitespace and quotes, which
+PHP's `parse_url()` and a browser do not read the same way. A check made on
+the host PHP sees is worth nothing if the browser then goes to a different one.
+
+Run its tests with:
+
+```sh
+php tests/validation.php
 ```

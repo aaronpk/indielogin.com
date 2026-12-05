@@ -45,8 +45,11 @@ class Controller {
       'client_id' => getenv('BASE_URL'),
       'redirect_uri' => getenv('BASE_URL').'demo_redirect',
       'state' => generate_state('demo'),
-      'code_challenge' => generate_pkce_code_verifier(),
-      'me' => $query['me'],
+      // A real S256 challenge. This used to send the verifier itself, which
+      // only passed because the check on the challenge was a loose one.
+      'code_challenge' => pkce_code_challenge(generate_pkce_code_verifier()),
+      'code_challenge_method' => 'S256',
+      'me' => $query['me'] ?? '',
     ];
 
     $authorize_url = '/authorize?'.http_build_query($params);
@@ -71,6 +74,13 @@ class Controller {
     }
 
     $login = json_decode($login, true);
+
+    // Only a code issued to the demo, to be sent back to this address
+    if(($login['client_id'] ?? null) !== getenv('BASE_URL')
+      || ($login['redirect_uri'] ?? null) !== getenv('BASE_URL').'demo_redirect') {
+      $response = new Response();
+      return $response->withHeader('Location', '/?error=code_expired')->withStatus(302);
+    }
 
     $log = ORM::for_table('logins')->where('code', $params['code'])->find_one();
 

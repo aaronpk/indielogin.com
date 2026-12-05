@@ -12,19 +12,31 @@ use Config;
 trait FedCM {
 
   public function fedcm_start(ServerRequestInterface $request): ResponseInterface {
+    // Only the sign-in page calls this. Without the check, any other site
+    // could use a visitor's browser to replace the sign-in they are part way
+    // through with one of its own.
+    if(!same_origin_request($request))
+      return $this->_fedcmError('forbidden', 403);
+
     session_start();
 
-    $params = $request->getParsedBody();
+    $params = (array)$request->getParsedBody();
 
-    $code_verifier = generate_pkce_code_verifier();
-    $hashed = hash('sha256', $code_verifier, true);
-    $code_challenge = rtrim(strtr(base64_encode($hashed), '+/', '-_'), '=');
+    // The same rules as a request to /authorize, since what is stored here is
+    // where the person is sent once they have signed in
+    [$login_request, $errors] = $this->_validateLoginRequest($params);
 
-    $login_request = [
-      'client_id' => $params['client_id'],
-      'redirect_uri' => $params['redirect_uri'],
-      'state' => $params['state'],
-    ];
+    if(count($errors)) {
+      make_logger('dev')->info('Bad FedCM request', ['errors' => $errors, 'params' => $params]);
+      return $this->_fedcmError('invalid_request');
+    }
+
+    // A verifier of its own, apart from the one the other providers keep in
+    // the session, so that starting here does not disturb a sign-in already
+    // under way with one of them
+    $code_verifier = $_SESSION['fedcm.code_verifier'] = bin2hex(random_bytes(28));
+    $code_challenge = pkce_code_challenge($code_verifier);
+
     $_SESSION['login_request'] = $login_request;
 
     return new JsonResponse([
@@ -34,18 +46,39 @@ trait FedCM {
   }
 
   public function fedcm_login(ServerRequestInterface $request): ResponseInterface {
+    if(!same_origin_request($request))
+      return $this->_fedcmError('forbidden', 403);
+
     session_start();
-    
+
     $userlog = make_logger('user');
 
     $http = http_client();
-    $params = $request->getParsedBody();
+    $params = (array)$request->getParsedBody();
+
+    // The verifier is spent on this one attempt whether or not it succeeds
+    $code_verifier = $_SESSION['fedcm.code_verifier'] ?? null;
+    unset($_SESSION['fedcm.code_verifier']);
+
+    if(!$code_verifier || !isset($_SESSION['login_request']))
+      return $this->_fedcmError('session_expired');
+
+    if(!is_string($params['code'] ?? null) || !is_string($params['metadata_endpoint'] ?? null)
+      || !strict_url($params['metadata_endpoint']))
+      return $this->_fedcmError('invalid_request');
+
+    // The verifier is about to be sent to whatever this document names, so on
+    // a live site it has to be reached over https
+    if(parse_url((string)getenv('BASE_URL'), PHP_URL_SCHEME) === 'https'
+      && strtolower((string)parse_url($params['metadata_endpoint'], PHP_URL_SCHEME)) !== 'https')
+      return $this->_fedcmError('invalid_request');
 
     // Fetch the IndieAuth metadata
     $res = $http->get($params['metadata_endpoint']);
     $metadata = json_decode($res['body'], true);
 
-    if(!$metadata || !isset($metadata['token_endpoint'])) {
+    if(!is_array($metadata) || !is_string($metadata['token_endpoint'] ?? null)
+      || !strict_url($metadata['token_endpoint'])) {
       return (new JsonResponse([
               'error' => 'invalid_indieauth_response',
             ]))->withStatus(400);      
@@ -55,11 +88,11 @@ trait FedCM {
       'grant_type' => 'authorization_code',
       'client_id' => getenv('BASE_URL').'id',
       'code' => $params['code'],
-      'code_verifier' => $_SESSION['code_verifier'],
+      'code_verifier' => $code_verifier,
     ]);
     $userinfo = json_decode($res['body'], true);
     
-    if(!$userinfo || !isset($userinfo['me'])) {
+    if(!is_array($userinfo) || !is_string($userinfo['me'] ?? null)) {
       $userlog->warning('IndieAuth code exchange failed', ['metadata_endpoint' => $params['metadata_endpoint']]);
       return (new JsonResponse([
               'error' => 'invalid_indieauth_response',
@@ -79,9 +112,11 @@ trait FedCM {
 
     $verified = false;
 
-    // If the hostname of 'me' matches hostname of the metadata endpoint, we're done
-    if(same_host($userinfo['me'], $params['metadata_endpoint'])) {
-      $userlog->info('FedCM verified with matching hostname');
+    // If 'me' is on the same origin as the metadata endpoint, we're done. The
+    // scheme and port count as well as the hostname: something listening on
+    // another port of a host does not speak for the website on it.
+    if(same_origin($userinfo['me'], $params['metadata_endpoint'])) {
+      $userlog->info('FedCM verified with matching origin');
       $verified = true;
     }
     
@@ -116,6 +151,10 @@ trait FedCM {
     $_SESSION['expected_me'] = $userinfo['me'];
     
     return $this->_finishAuthenticateJSON();
+  }
+
+  private function _fedcmError($error, $status=400): ResponseInterface {
+    return (new JsonResponse(['error' => $error]))->withStatus($status);
   }
   
 }

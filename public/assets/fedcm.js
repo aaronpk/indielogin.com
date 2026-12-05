@@ -5,9 +5,13 @@ async function signIn() {
       body: new URLSearchParams({
         client_id: $("input[name=client_id]").val(),
         redirect_uri: $("input[name=redirect_uri]").val(),
-        state: $("input[name=state]").val()
+        state: $("input[name=state]").val(),
+        code_challenge: $("input[name=code_challenge]").val()
       })
     });
+    if(!loginChallengeResponse.ok) {
+      return;
+    }
     const loginChallenge = await loginChallengeResponse.json();
   
     const identityCredential = await navigator.credentials.get({
@@ -49,7 +53,7 @@ async function signIn() {
 
         console.log(responseData);
         
-        if(responseData && responseData.redirect) {
+        if(responseData && responseData.redirect && isWebURL(responseData.redirect)) {
           window.location = responseData.redirect;
         } else {
           document.getElementById("error-message").classList.remove("hidden");
@@ -66,12 +70,23 @@ async function signIn() {
     }
 }
 
+// Only ever navigate to a web page, never to a javascript: or data: URL
+function isWebURL(url) {
+  try {
+    const parsed = new URL(url, window.location.href);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch(e) {
+    return false;
+  }
+}
+
 function getChromeVersion () {     
     var raw = navigator.userAgent.match(/Chrom(e|ium)\/([0-9]+)\./);
     return raw ? parseInt(raw[2], 10) : false;
 }
 
-if(navigator.credentials && getChromeVersion() >= 126) {
+// Only on the sign-in form, where there is a request to carry out
+if(navigator.credentials && getChromeVersion() >= 126 && document.querySelector("input[name=client_id]")) {
   signIn();
 }
 

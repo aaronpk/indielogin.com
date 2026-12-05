@@ -18,3 +18,12 @@
       });
     });
   });
+
+  /* Ask before submitting a form that has a data-confirm message. The message
+     is read as text from the attribute, so nothing in it is run as script. */
+  document.addEventListener('submit', function(e) {
+    var message = e.target.getAttribute && e.target.getAttribute('data-confirm');
+    if(message && !window.confirm(message)) {
+      e.preventDefault();
+    }
+  });

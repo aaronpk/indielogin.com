@@ -60,13 +60,62 @@ function asset($path) {
   return $mtime ? $path.'?v='.$mtime : $path;
 }
 
+// A random value made once for each request. A <script> written into a page
+// only runs if it carries this as its nonce, so a script that got into the
+// page some other way does not run.
+function csp_nonce() {
+  static $nonce = null;
+  return $nonce ??= base64_encode(random_bytes(18));
+}
+
+// Headers sent with every response, to limit what a mistake elsewhere can do.
+//
+// The Content-Security-Policy means that markup which reaches a page unescaped
+// still cannot run as script: scripts are allowed only from our own files,
+// from the icon library the layout loads, and from inline blocks carrying
+// this request's nonce. Inline event handlers and javascript: links do not run
+// at all, so templates must not use them.
+//
+// Left out on purpose:
+// - form-action. The sign-in forms post here and are then redirected to the
+//   application, and browsers apply the directive to that redirect too.
+// - A tight connect-src. FedCM fetches from whichever IndieAuth server the
+//   visitor's browser has registered, which can be on any host.
+// - style-src without 'unsafe-inline'. The templates and the icon library
+//   both use inline styles.
+function security_headers($response) {
+  $csp = [
+    "default-src 'self'",
+    "script-src 'self' 'nonce-".csp_nonce()."' https://use.fontawesome.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self' https:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ];
+
+  return $response
+    ->withHeader('Content-Security-Policy', implode('; ', $csp))
+    // For browsers that do not know frame-ancestors
+    ->withHeader('X-Frame-Options', 'DENY')
+    ->withHeader('X-Content-Type-Options', 'nosniff')
+    // The address of a sign-in page carries the application's state and the
+    // codes of the sign-in in progress, and is nobody else's business
+    ->withHeader('Referrer-Policy', 'same-origin');
+}
+
 function redirect_response($url, $code=302) {
   $response = new \Laminas\Diactoros\Response();
   return $response->withHeader('Location', $url)->withStatus($code);
 }
 
+// Escape a value for printing in a page, as text or inside a quoted
+// attribute. The flags are spelled out so that both kinds of quote are always
+// escaped whatever the PHP version's defaults, and bytes that are not valid
+// UTF-8 are replaced, where the default would return an empty string.
 function e($text) {
-  return htmlspecialchars($text);
+  return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function j($json) {
@@ -456,6 +505,67 @@ function urls_are_equivalent($a, $b) {
   $a = p3k\url\build_url($a);
   $b = p3k\url\build_url($b);
   return $a == $b;
+}
+
+// Whether this is an http or https URL that every parser reads the same way.
+//
+// Used for the URLs of applications, client_id and redirect_uri, where what is
+// checked here has to be what a browser later acts on. PHP's parse_url() and a
+// browser disagree about some strings: https://evil.example\@app.example/ has
+// the host app.example to PHP, with "evil.example\" as a username, while a
+// browser treats the backslash as a slash and goes to evil.example. So only
+// the characters a URL may contain are allowed, which leaves out the
+// backslash, whitespace, quotes and angle brackets, and the part before the
+// path has to be a hostname and an optional port and nothing else, which
+// leaves out usernames.
+function strict_url($url) {
+  if(!is_string($url) || !\p3k\url\is_url($url))
+    return false;
+
+  if(!preg_match('/^[A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]+$/D', $url))
+    return false;
+
+  if(!preg_match('/^https?:\/\/([A-Za-z0-9.\-]+)(:[0-9]{1,5})?(?:[\/?#]|$)/', $url, $match))
+    return false;
+
+  // And PHP has to agree about which host that is, since the checks made on
+  // these URLs afterwards go by parse_url()
+  $parts = parse_url($url);
+
+  return is_array($parts)
+    && !isset($parts['user']) && !isset($parts['pass'])
+    && strcasecmp($parts['host'] ?? '', $match[1]) === 0;
+}
+
+// Whether two URLs have the same scheme, host and port
+function same_origin($a, $b) {
+  $origin = function($url) {
+    $url = idn_normalize_url_host($url) ?: $url;
+    $parts = parse_url((string)$url);
+    if(empty($parts['scheme']) || empty($parts['host']))
+      return false;
+    $scheme = strtolower($parts['scheme']);
+    $port = $parts['port'] ?? ($scheme == 'https' ? 443 : 80);
+    return $scheme.'://'.strtolower($parts['host']).':'.$port;
+  };
+  $a = $origin($a);
+  return $a !== false && $a === $origin($b);
+}
+
+// Whether a request was made by a page of this site, rather than by another
+// site using the visitor's browser. Browsers say so themselves in
+// Sec-Fetch-Site, which a page cannot set or alter; older ones that do not
+// send it still send Origin on a POST. A request carrying neither is refused.
+//
+// This is for endpoints only our own pages call. The sign-in pages are meant
+// to be reached from other sites and must not use it.
+function same_origin_request($request) {
+  $site = $request->getHeaderLine('Sec-Fetch-Site');
+  if($site !== '')
+    return $site === 'same-origin';
+
+  $origin = $request->getHeaderLine('Origin');
+  return $origin !== '' && same_origin($origin, (string)getenv('BASE_URL'));
 }
 
 function same_host($a, $b) {
