@@ -120,8 +120,8 @@ trait Codeberg {
 
       $expanded_url = fetch_profile($expanded_url);
 
-      if(!empty($expanded_url['me'])) {
-        if(urls_are_equivalent($expanded_url['me'], $_SESSION['expected_me'])) {
+      if(!empty($expanded_url['final_url'])) {
+        if(urls_are_equivalent($expanded_url['final_url'], $_SESSION['expected_me'])) {
           $verified = true;
           $userlog->info('Codeberg website URL matched expected URL after following redirects', [
             'website' => $profile['website'],
